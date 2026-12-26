@@ -12,9 +12,13 @@ public class LokasiDaoImpl implements LokasiDao {
     @Override
     public void insert(Lokasi k) throws SQLException {
         String sql = "INSERT INTO lokasi (nama_lokasi) VALUES (?)";
-        try (Connection c = KoneksiDB.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (Connection c = KoneksiDB.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, k.getNamaLokasi());
             ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) k.setIdLokasi(rs.getInt(1));
+            }
         }
     }
 
