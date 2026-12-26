@@ -41,6 +41,9 @@ public class LaporanPanel extends HalamanPanel {
             UiHelper.modelTabel("ID", "Jenis", "Nama Barang", "Kategori", "Lokasi", "Tanggal", "Status");
     private final JTable tabel = new JTable(model);
 
+    private final DuoButton btnUbah = new DuoButton("Ubah", DuoButton.Variant.SECONDARY, DuoTheme.IconType.EDIT);
+    private final DuoButton btnHapus = new DuoButton("Hapus", DuoButton.Variant.DANGER, DuoTheme.IconType.TRASH);
+
     private List<Laporan> data = new ArrayList<>();
     private final Map<Integer, String> namaKategori = new HashMap<>();
     private final Map<Integer, String> namaLokasi = new HashMap<>();
@@ -77,8 +80,6 @@ public class LaporanPanel extends HalamanPanel {
 
         // ----- Tombol aksi taktil -----
         DuoButton btnTambah = new DuoButton("Tambah", DuoButton.Variant.PRIMARY, DuoTheme.IconType.PLUS);
-        DuoButton btnUbah = new DuoButton("Ubah", DuoButton.Variant.SECONDARY, DuoTheme.IconType.EDIT);
-        DuoButton btnHapus = new DuoButton("Hapus", DuoButton.Variant.DANGER, DuoTheme.IconType.TRASH);
         DuoButton btnDetail = new DuoButton("Lihat Detail", DuoButton.Variant.PURPLE, DuoTheme.IconType.EYE);
         DuoButton btnBersih = new DuoButton("Bersihkan", DuoButton.Variant.OUTLINE, DuoTheme.IconType.REFRESH);
         btnTambah.addActionListener(e -> tambah());
@@ -138,6 +139,7 @@ public class LaporanPanel extends HalamanPanel {
 
         cbStatus.setEnabled(Sesi.isPetugas());   // hanya petugas yang boleh mengatur status
         tfTanggal.setText(LocalDate.now().toString());
+        perbaruiVisibilitasAksi();
     }
 
     // ------------------------------------------------------------------ data
@@ -172,6 +174,7 @@ public class LaporanPanel extends HalamanPanel {
             }
             lblCount.setBadge(data.size() + " Laporan", DuoTheme.BLUE_SOFT, DuoTheme.BLUE_TEXT,
                     new Color(0x98DCFC), DuoTheme.IconType.CLIPBOARD);
+            kosongkanForm();
         } catch (SQLException e) {
             UiHelper.errorDb(this, e);
         }
@@ -192,7 +195,14 @@ public class LaporanPanel extends HalamanPanel {
         return baris < 0 ? null : data.get(baris);
     }
 
+    private void perbaruiVisibilitasAksi() {
+        boolean adaPilihan = terpilih() != null;
+        btnUbah.setVisible(adaPilihan);
+        btnHapus.setVisible(adaPilihan);
+    }
+
     private void isiFormDariTabel() {
+        perbaruiVisibilitasAksi();
         Laporan l = terpilih();
         if (l == null) return;
         cbJenis.setSelectedItem(l.getJenis());
@@ -207,8 +217,11 @@ public class LaporanPanel extends HalamanPanel {
 
     private void kosongkanForm() {
         tabel.clearSelection();
+        perbaruiVisibilitasAksi();
         cbJenis.setSelectedIndex(0);
         tfBarang.setText("");
+        if (cbKategori.getItemCount() > 0) cbKategori.setSelectedIndex(0);
+        if (cbLokasi.getItemCount() > 0) cbLokasi.setSelectedIndex(0);
         taDeskripsi.setText("");
         tfFoto.setText("");
         tfTanggal.setText(LocalDate.now().toString());
