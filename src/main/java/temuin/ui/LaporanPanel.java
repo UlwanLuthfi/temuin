@@ -164,7 +164,8 @@ public class LaporanPanel extends HalamanPanel {
             pilihKategori(kTerpilih == null ? -1 : kTerpilih.getIdKategori());
             pilihLokasi(lTerpilih == null ? -1 : lTerpilih.getIdLokasi());
 
-            data = laporanDao.cari(tfCari.getText().trim());
+            Integer filterPengguna = Sesi.isPetugas() ? null : Sesi.getPenggunaAktif().getIdPengguna();
+            data = laporanDao.cari(tfCari.getText().trim(), filterPengguna);
             model.setRowCount(0);
             for (Laporan l : data) {
                 model.addRow(new Object[]{
