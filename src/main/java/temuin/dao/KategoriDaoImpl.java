@@ -12,9 +12,13 @@ public class KategoriDaoImpl implements KategoriDao {
     @Override
     public void insert(Kategori k) throws SQLException {
         String sql = "INSERT INTO kategori (nama_kategori) VALUES (?)";
-        try (Connection c = KoneksiDB.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (Connection c = KoneksiDB.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, k.getNamaKategori());
             ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) k.setIdKategori(rs.getInt(1));
+            }
         }
     }
 

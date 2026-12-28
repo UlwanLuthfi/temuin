@@ -24,10 +24,15 @@ public class LaporanPanel extends HalamanPanel {
     private final KategoriDao kategoriDao = new KategoriDaoImpl();
     private final LokasiDao lokasiDao = new LokasiDaoImpl();
 
+    private static final Kategori KATEGORI_LAINNYA = new Kategori(-1, "Lainnya");
+    private static final Lokasi LOKASI_LAINNYA = new Lokasi(-1, "Lainnya");
+
     private final JComboBox<String> cbJenis = new JComboBox<>(new String[]{"HILANG", "TEMUAN"});
     private final DuoInput.DuoTextField tfBarang = new DuoInput.DuoTextField(18, "Contoh: Dompet kulit hitam");
     private final JComboBox<Kategori> cbKategori = new JComboBox<>();
+    private final DuoInput.DuoTextField tfKategoriLain = new DuoInput.DuoTextField(16, "Masukkan kategori baru");
     private final JComboBox<Lokasi> cbLokasi = new JComboBox<>();
+    private final DuoInput.DuoTextField tfLokasiLain = new DuoInput.DuoTextField(16, "Masukkan lokasi baru");
     private final DuoInput.DuoTextField tfTanggal = new DuoInput.DuoTextField(12, "yyyy-MM-dd");
     private final JTextArea taDeskripsi = new JTextArea(2, 20);
     private final DuoInput.DuoTextField tfFoto = new DuoInput.DuoTextField(16, "Opsional (jpg/png)");
@@ -40,6 +45,9 @@ public class LaporanPanel extends HalamanPanel {
     private final DefaultTableModel model =
             UiHelper.modelTabel("ID", "Jenis", "Nama Barang", "Kategori", "Lokasi", "Tanggal", "Status");
     private final JTable tabel = new JTable(model);
+
+    private final DuoButton btnUbah = new DuoButton("Ubah", DuoButton.Variant.SECONDARY, DuoTheme.IconType.EDIT);
+    private final DuoButton btnHapus = new DuoButton("Hapus", DuoButton.Variant.DANGER, DuoTheme.IconType.TRASH);
 
     private List<Laporan> data = new ArrayList<>();
     private final Map<Integer, String> namaKategori = new HashMap<>();
@@ -62,8 +70,23 @@ public class LaporanPanel extends HalamanPanel {
         UiHelper.tambahBarisGrid(form, 0, 1, "Status", cbStatus);
         UiHelper.tambahBarisGrid(form, 1, 0, "Nama Barang", tfBarang);
         UiHelper.tambahBarisGrid(form, 1, 1, "Tanggal", tfTanggal);
-        UiHelper.tambahBarisGrid(form, 2, 0, "Kategori", cbKategori);
-        UiHelper.tambahBarisGrid(form, 2, 1, "Lokasi", cbLokasi);
+        tfKategoriLain.setVisible(false);
+        tfLokasiLain.setVisible(false);
+        JPanel panelKategori = new JPanel(new BorderLayout(0, 6));
+        panelKategori.setOpaque(false);
+        panelKategori.add(cbKategori, BorderLayout.CENTER);
+        panelKategori.add(tfKategoriLain, BorderLayout.SOUTH);
+
+        JPanel panelLokasi = new JPanel(new BorderLayout(0, 6));
+        panelLokasi.setOpaque(false);
+        panelLokasi.add(cbLokasi, BorderLayout.CENTER);
+        panelLokasi.add(tfLokasiLain, BorderLayout.SOUTH);
+
+        cbKategori.addActionListener(e -> perbaruiInputLainnya(cbKategori.getSelectedItem() == KATEGORI_LAINNYA, tfKategoriLain));
+        cbLokasi.addActionListener(e -> perbaruiInputLainnya(cbLokasi.getSelectedItem() == LOKASI_LAINNYA, tfLokasiLain));
+
+        UiHelper.tambahBarisGrid(form, 2, 0, "Kategori", panelKategori);
+        UiHelper.tambahBarisGrid(form, 2, 1, "Lokasi", panelLokasi);
 
         DuoButton btnFoto = new DuoButton("Pilih", DuoButton.Variant.OUTLINE, DuoTheme.IconType.CAMERA)
                 .fontSize(12f).padding(6, 12);
@@ -77,8 +100,6 @@ public class LaporanPanel extends HalamanPanel {
 
         // ----- Tombol aksi taktil -----
         DuoButton btnTambah = new DuoButton("Tambah", DuoButton.Variant.PRIMARY, DuoTheme.IconType.PLUS);
-        DuoButton btnUbah = new DuoButton("Ubah", DuoButton.Variant.SECONDARY, DuoTheme.IconType.EDIT);
-        DuoButton btnHapus = new DuoButton("Hapus", DuoButton.Variant.DANGER, DuoTheme.IconType.TRASH);
         DuoButton btnDetail = new DuoButton("Lihat Detail", DuoButton.Variant.PURPLE, DuoTheme.IconType.EYE);
         DuoButton btnBersih = new DuoButton("Bersihkan", DuoButton.Variant.OUTLINE, DuoTheme.IconType.REFRESH);
         btnTambah.addActionListener(e -> tambah());
@@ -138,6 +159,7 @@ public class LaporanPanel extends HalamanPanel {
 
         cbStatus.setEnabled(Sesi.isPetugas());   // hanya petugas yang boleh mengatur status
         tfTanggal.setText(LocalDate.now().toString());
+        perbaruiVisibilitasAksi();
     }
 
     // ------------------------------------------------------------------ data
@@ -155,14 +177,17 @@ public class LaporanPanel extends HalamanPanel {
                 cbKategori.addItem(k);
                 namaKategori.put(k.getIdKategori(), k.getNamaKategori());
             }
+            cbKategori.addItem(KATEGORI_LAINNYA);
             for (Lokasi l : lokasiDao.findAll()) {
                 cbLokasi.addItem(l);
                 namaLokasi.put(l.getIdLokasi(), l.getNamaLokasi());
             }
+            cbLokasi.addItem(LOKASI_LAINNYA);
             pilihKategori(kTerpilih == null ? -1 : kTerpilih.getIdKategori());
             pilihLokasi(lTerpilih == null ? -1 : lTerpilih.getIdLokasi());
 
-            data = laporanDao.cari(tfCari.getText().trim());
+            Integer filterPengguna = Sesi.isPetugas() ? null : Sesi.getPenggunaAktif().getIdPengguna();
+            data = laporanDao.cari(tfCari.getText().trim(), filterPengguna);
             model.setRowCount(0);
             for (Laporan l : data) {
                 model.addRow(new Object[]{
@@ -172,6 +197,7 @@ public class LaporanPanel extends HalamanPanel {
             }
             lblCount.setBadge(data.size() + " Laporan", DuoTheme.BLUE_SOFT, DuoTheme.BLUE_TEXT,
                     new Color(0x98DCFC), DuoTheme.IconType.CLIPBOARD);
+            kosongkanForm();
         } catch (SQLException e) {
             UiHelper.errorDb(this, e);
         }
@@ -192,7 +218,21 @@ public class LaporanPanel extends HalamanPanel {
         return baris < 0 ? null : data.get(baris);
     }
 
+    private void perbaruiInputLainnya(boolean tampil, DuoInput.DuoTextField field) {
+        field.setVisible(tampil);
+        if (!tampil) field.setText("");
+        revalidate();
+        repaint();
+    }
+
+    private void perbaruiVisibilitasAksi() {
+        boolean adaPilihan = terpilih() != null;
+        btnUbah.setVisible(adaPilihan);
+        btnHapus.setVisible(adaPilihan);
+    }
+
     private void isiFormDariTabel() {
+        perbaruiVisibilitasAksi();
         Laporan l = terpilih();
         if (l == null) return;
         cbJenis.setSelectedItem(l.getJenis());
@@ -207,8 +247,15 @@ public class LaporanPanel extends HalamanPanel {
 
     private void kosongkanForm() {
         tabel.clearSelection();
+        perbaruiVisibilitasAksi();
         cbJenis.setSelectedIndex(0);
         tfBarang.setText("");
+        if (cbKategori.getItemCount() > 0) cbKategori.setSelectedIndex(0);
+        if (cbLokasi.getItemCount() > 0) cbLokasi.setSelectedIndex(0);
+        tfKategoriLain.setText("");
+        tfKategoriLain.setVisible(false);
+        tfLokasiLain.setText("");
+        tfLokasiLain.setVisible(false);
         taDeskripsi.setText("");
         tfFoto.setText("");
         tfTanggal.setText(LocalDate.now().toString());
@@ -233,6 +280,16 @@ public class LaporanPanel extends HalamanPanel {
         Lokasi lok = (Lokasi) cbLokasi.getSelectedItem();
         if (k == null || lok == null)
             throw new IllegalArgumentException("Data kategori / lokasi belum tersedia. Minta petugas menambahkannya.");
+        if (k == KATEGORI_LAINNYA) {
+            String baru = tfKategoriLain.getText().trim();
+            if (baru.isEmpty()) throw new IllegalArgumentException("Kategori baru wajib diisi.");
+            if (baru.length() > 50) throw new IllegalArgumentException("Nama kategori maksimal 50 karakter.");
+        }
+        if (lok == LOKASI_LAINNYA) {
+            String baru = tfLokasiLain.getText().trim();
+            if (baru.isEmpty()) throw new IllegalArgumentException("Lokasi baru wajib diisi.");
+            if (baru.length() > 100) throw new IllegalArgumentException("Nama lokasi maksimal 100 karakter.");
+        }
         LocalDate tgl = UiHelper.parseTanggal(tfTanggal.getText());
         if (tgl.isAfter(LocalDate.now())) throw new IllegalArgumentException("Tanggal tidak boleh di masa depan.");
         String foto = tfFoto.getText().trim();
@@ -259,9 +316,29 @@ public class LaporanPanel extends HalamanPanel {
 
     // ------------------------------------------------------------------ aksi
 
+    private int simpanAtauCariKategori(String nama) throws SQLException {
+        for (Kategori k : kategoriDao.findAll()) {
+            if (k.getNamaKategori().equalsIgnoreCase(nama)) return k.getIdKategori();
+        }
+        Kategori baru = new Kategori(0, nama);
+        kategoriDao.insert(baru);
+        return baru.getIdKategori();
+    }
+
+    private int simpanAtauCariLokasi(String nama) throws SQLException {
+        for (Lokasi l : lokasiDao.findAll()) {
+            if (l.getNamaLokasi().equalsIgnoreCase(nama)) return l.getIdLokasi();
+        }
+        Lokasi baru = new Lokasi(0, nama);
+        lokasiDao.insert(baru);
+        return baru.getIdLokasi();
+    }
+
     private void tambah() {
         try {
             Laporan l = bacaForm();
+            if (l.getIdKategori() == -1) l.setIdKategori(simpanAtauCariKategori(tfKategoriLain.getText().trim()));
+            if (l.getIdLokasi() == -1) l.setIdLokasi(simpanAtauCariLokasi(tfLokasiLain.getText().trim()));
             l.setIdPengguna(Sesi.getPenggunaAktif().getIdPengguna());
             if (Sesi.isPetugas()) l.setStatus((String) cbStatus.getSelectedItem());
             else l.setStatus("HILANG".equals(l.getJenis()) ? "DILAPORKAN" : "DITEMUKAN");
@@ -282,6 +359,8 @@ public class LaporanPanel extends HalamanPanel {
         if (!boleKelola(lama)) return;
         try {
             Laporan l = bacaForm();
+            if (l.getIdKategori() == -1) l.setIdKategori(simpanAtauCariKategori(tfKategoriLain.getText().trim()));
+            if (l.getIdLokasi() == -1) l.setIdLokasi(simpanAtauCariLokasi(tfLokasiLain.getText().trim()));
             l.setIdLaporan(lama.getIdLaporan());
             l.setStatus(Sesi.isPetugas() ? (String) cbStatus.getSelectedItem() : lama.getStatus());
             laporanDao.update(l);

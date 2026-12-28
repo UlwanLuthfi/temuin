@@ -95,14 +95,21 @@ public class LaporanDaoImpl implements LaporanDao {
 
     @Override
     public List<Laporan> cari(String keyword) throws SQLException {
+        return cari(keyword, null);
+    }
+
+    @Override
+    public List<Laporan> cari(String keyword, Integer idPengguna) throws SQLException {
         List<Laporan> list = new ArrayList<>();
         String sql = "SELECT " + KOLOM + " FROM laporan "
-                   + "WHERE LOWER(nama_barang) LIKE ? OR LOWER(COALESCE(deskripsi, '')) LIKE ? "
+                   + "WHERE (LOWER(nama_barang) LIKE ? OR LOWER(COALESCE(deskripsi, '')) LIKE ?) "
+                   + (idPengguna == null ? "" : "AND id_pengguna = ? ")
                    + "ORDER BY tanggal DESC, id_laporan DESC";
         String pola = "%" + keyword.toLowerCase() + "%";
         try (Connection c = KoneksiDB.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, pola);
             ps.setString(2, pola);
+            if (idPengguna != null) ps.setInt(3, idPengguna);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(map(rs));
             }

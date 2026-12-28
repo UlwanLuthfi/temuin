@@ -2,11 +2,13 @@ package temuin.ui;
 
 import temuin.dao.LaporanDao;
 import temuin.dao.LaporanDaoImpl;
+import temuin.model.Laporan;
 import temuin.ui.components.*;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.File;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -54,9 +56,19 @@ public class LaporanJoinPanel extends HalamanPanel {
         searchRow.add(chipHilang);
         searchRow.add(chipTemuan);
 
-        filterCard.add(searchRow, BorderLayout.WEST);
-        filterCard.add(lblResult, BorderLayout.EAST);
+        DuoButton btnDetail = new DuoButton("Detail", DuoButton.Variant.PURPLE, DuoTheme.IconType.EYE)
+                .fontSize(12f).padding(6, 14);
+        btnDetail.addActionListener(e -> lihatDetail());
 
+        JPanel rightRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightRow.setOpaque(false);
+        rightRow.add(btnDetail);
+        rightRow.add(lblResult);
+
+        filterCard.add(searchRow, BorderLayout.WEST);
+        filterCard.add(rightRow, BorderLayout.EAST);
+
+        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         DuoTable.setPreferredColumnWidths(tabel, 58, 92, 180, 125, 125, 150, 98, 122);
         JComponent tableCard = DuoTable.wrap(
                 tabel,
@@ -74,6 +86,44 @@ public class LaporanJoinPanel extends HalamanPanel {
         chipHilang.setVariant("HILANG".equals(jenis) ? DuoButton.Variant.DANGER : DuoButton.Variant.OUTLINE);
         chipTemuan.setVariant("TEMUAN".equals(jenis) ? DuoButton.Variant.TEAL : DuoButton.Variant.OUTLINE);
         muatData();
+    }
+
+    private void lihatDetail() {
+        int baris = tabel.getSelectedRow();
+        if (baris < 0) {
+            UiHelper.error(this, "Pilih laporan di tabel terlebih dahulu.");
+            return;
+        }
+        int id = (int) model.getValueAt(baris, 0);
+        try {
+            Laporan l = laporanDao.findById(id);
+            if (l == null) {
+                UiHelper.error(this, "Data laporan tidak ditemukan.");
+                return;
+            }
+            Image img = null;
+            if (l.getFotoPath() != null && new File(l.getFotoPath()).isFile()) {
+                ImageIcon ikon = new ImageIcon(l.getFotoPath());
+                if (ikon.getIconWidth() > 0) {
+                    int lebar = Math.min(240, ikon.getIconWidth());
+                    int tinggi = Math.min(220, ikon.getIconHeight() * lebar / ikon.getIconWidth());
+                    img = ikon.getImage().getScaledInstance(lebar, tinggi, Image.SCALE_SMOOTH);
+                }
+            }
+            DuoDialog.detailBarang(
+                    this,
+                    l.getJenis(),
+                    l.getNamaBarang(),
+                    String.valueOf(model.getValueAt(baris, 3)),
+                    String.valueOf(model.getValueAt(baris, 4)),
+                    String.valueOf(l.getTanggal()),
+                    l.getStatus(),
+                    l.getDeskripsi(),
+                    img
+            );
+        } catch (SQLException e) {
+            UiHelper.errorDb(this, e);
+        }
     }
 
     @Override
